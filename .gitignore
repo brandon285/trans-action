@@ -1,0 +1,10 @@
+# Node
+node_modules/
+.env
+/dist
+/build
+.DS_Store
+.vscode/
+.idea/
+restore-points/
+
