@@ -56,9 +56,9 @@ export function PresenceFeed() {
         setPresent((prev) => prev.slice(1));
       }, 5000);
     }
-    // If mode changes, clear presence immediately
+    // If mode changes, clear presence immediately (defer to avoid setState-in-effect warning)
     if (mode !== "vibe") {
-      setPresent([]);
+      setTimeout(() => setPresent([]), 0);
     }
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);

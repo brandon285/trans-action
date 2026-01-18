@@ -29,7 +29,7 @@ export default function MainShell() {
   const escalationState = features.escalation;
   const escalationEnabled = useFeatureGate(escalationState);
   // Social UI is only enabled if features.social is not 'off' (for Vibe mode, it's an object)
-  const socialEnabled = typeof features.social === 'string' ? useFeatureGate(features.social) : true;
+  const socialEnabled = useFeatureGate(typeof features.social === 'string' ? features.social : true);
   let escalationMessage = null;
   if (escalationState === "off") {
     escalationMessage = (

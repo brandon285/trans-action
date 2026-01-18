@@ -7,6 +7,10 @@ export const modeColors = {
     primary: '#FF4F70', // romantic pink-red
     secondary: '#FFB6B9', // soft blush
     accent: '#FFD6E0', // light accent
+    gold: '#f59e0b', // gold accent
+    bg: {
+      mid: 'rgba(159, 18, 57, 0.4)',
+    },
     background: '#FFF0F5', // very light pink
     surface: '#FFFFFF',
     onPrimary: '#FFFFFF',
@@ -16,28 +20,43 @@ export const modeColors = {
     onSurface: '#7A1F3D',
   },
   thirst: {
-    primary: '#1A1A1A', // bold black
-    secondary: '#FF005C', // neon magenta
-    accent: '#00FFD0', // electric teal
-    background: '#18181B', // dark neutral
-    surface: '#23232A',
-    onPrimary: '#FFFFFF',
-    onSecondary: '#FFFFFF',
-    onAccent: '#18181B',
-    onBackground: '#FFFFFF',
-    onSurface: '#FFFFFF',
+    // Cyberpunk club palette
+    primary: '#00d4ff', // Electric Cyan
+    secondary: '#0088ff', // Deep Cyan
+    accent: '#ff00ff', // Magenta
+    accentAlt: '#ff0088', // Hot Pink (alt accent)
+    tertiary: '#00ffaa', // Mint Cyan
+    tertiaryAlt: '#00aa88', // Deep Mint
+    // Background / surfaces
+    background: '#0a0a0a', // near-black club
+    surface: '#222222',
+    unavailable: '#444444',
+    unavailableDark: '#222222',
+    // RGBA glow helpers
+    glowPrimary: 'rgba(0,212,255,0.8)',
+    glowPrimaryLight: 'rgba(0,212,255,0.6)',
+    glowPrimaryDark: 'rgba(0,212,255,0.4)',
+    accentGlow: 'rgba(255,0,255,0.8)',
+    accentLight: 'rgba(255,0,255,0.6)',
+    accentDark: 'rgba(255,0,255,0.4)',
+    onPrimary: '#000000',
+    onSecondary: '#000000',
+    onAccent: '#000000',
+    onBackground: '#ffffff',
+    onSurface: '#ffffff',
   },
   vibe: {
-    primary: '#3A86FF', // calm blue
-    secondary: '#8338EC', // community purple
-    accent: '#FFBE0B', // friendly yellow
-    background: '#F5F7FB', // light blue-gray
-    surface: '#FFFFFF',
-    onPrimary: '#FFFFFF',
-    onSecondary: '#FFFFFF',
-    onAccent: '#3A2A4D',
-    onBackground: '#22223B',
-    onSurface: '#22223B',
+    // Adjusted to bright yellow / gold spectrum (per Figma reference)
+    primary: '#FFCC00', // bright yellow (was blue)
+    secondary: '#FFAA00', // golden orange
+    accent: '#FFD700', // pure gold
+    background: '#0F0E08', // very dark warm background for contrast
+    surface: '#1A1A1A', // dark surface used by cards
+    onPrimary: '#000000',
+    onSecondary: '#000000',
+    onAccent: '#1A1A1A',
+    onBackground: '#FFFBEA',
+    onSurface: '#FFFFFF',
   },
 } as const;
 

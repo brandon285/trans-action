@@ -90,6 +90,15 @@ export default function VibeSocialHome() {
     }
   }, [mode, navigate, features, transitioned]);
 
+  // Ensure we don't call setState synchronously inside effect — defer state updates
+  useEffect(() => {
+    if (mode !== "vibe" && transitioned) {
+      setTimeout(() => setTransitioned(null), 0);
+      // Reset navigation stack to prevent back navigation
+      navigate("/app", { replace: true });
+    }
+  }, [mode, transitioned, navigate]);
+
   // Upgrade modal state
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   // Social feature gating

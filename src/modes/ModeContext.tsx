@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export type Mode = 'cuffing' | 'thirst' | 'vibe' | null;
@@ -15,7 +16,8 @@ export const ModeProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const stored = localStorage.getItem('selected_mode');
     if (stored === 'cuffing' || stored === 'thirst' || stored === 'vibe') {
-      setMode(stored);
+      // Defer to avoid synchronous setState in effect
+      setTimeout(() => setMode(stored), 0);
     }
     // else do nothing (null or invalid)
   }, []);

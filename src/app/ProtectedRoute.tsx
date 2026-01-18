@@ -11,6 +11,13 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [profile, setProfile] = useState<{ onboarding_complete: boolean | null; mode: string | null } | null>(null);
 
+  // DEV shortcut: allow disabling auth gating for local development
+  if (import.meta.env.DEV && import.meta.env.VITE_DEV_DISABLE_AUTH === 'true') {
+    // eslint-disable-next-line no-console
+    console.debug('[ProtectedRoute] DEV auth disabled via VITE_DEV_DISABLE_AUTH — mounting children without auth.');
+    return <>{children}</>;
+  }
+
   useEffect(() => {
     if (!hydrated) return; // Wait for auth hydration
     // Fetch profile read-only state (onboarding_complete + mode) once per session
@@ -77,6 +84,30 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
       if (onboardingComplete && selectedMode) {
         const expectedPath = `/${selectedMode}`;
         if (!location.pathname.startsWith(expectedPath)) {
+          // Allow short-lived overrides coming from a splash navigation (sessionStorage.modeOverride)
+          try {
+            const attemptedMode = (location.pathname.split('/')[1] || '').toLowerCase();
+            const raw = sessionStorage.getItem('modeOverride');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              const age = Date.now() - (parsed.ts || 0);
+              const TTL = 10000; // 10s
+              if (parsed.mode && parsed.mode === attemptedMode && age <= TTL) {
+                // eslint-disable-next-line no-console
+                console.debug('[ProtectedRoute] Mode override present for', parsed.mode, 'age(ms):', age, '-- allowing explicit navigation');
+                sessionStorage.removeItem('modeOverride');
+                return; // allow mounting requested mode
+              } else if (parsed.mode && age > TTL) {
+                // expired — remove
+                sessionStorage.removeItem('modeOverride');
+                // eslint-disable-next-line no-console
+                console.debug('[ProtectedRoute] Mode override expired for', parsed.mode, 'age(ms):', age);
+              }
+            }
+          } catch (e) {
+            // ignore sessionStorage errors
+          }
+
           redirectGuard.current = true;
           navigate(expectedPath, { replace: true });
           return;

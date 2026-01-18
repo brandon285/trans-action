@@ -30,10 +30,10 @@ export default function Splash() {
 
   return (
     <ScreenContainer>
-      <div>
-        <div>SPLASH SCREEN</div>
-        <div>Routing Active</div>
-        <div>Trans-Action Base Loaded</div>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <div style={{ fontSize: 52 }}>🔮</div>
+        <div style={{ fontSize: 28, fontWeight: 800 }}>Trans-Action</div>
+        <div style={{ color: 'rgba(255,255,255,0.8)' }}>Routing and state checks in progress…</div>
       </div>
     </ScreenContainer>
   );

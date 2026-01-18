@@ -36,8 +36,8 @@ export function LoginPage() {
       return;
     }
     setLoading(false);
-    // Redirect to app home after successful login (ProtectedRoute will route appropriately)
-    navigate("/", { replace: true });
+    // After successful login, send the user to mode selection so they explicitly pick their initial mode
+    navigate('/mode-select', { replace: true });
   }
 
   return (

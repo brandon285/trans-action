@@ -5,7 +5,8 @@ import React from "react";
 import { useAuthStore } from "../authStore";
 import { useNavigate } from "react-router-dom";
 import type { UserId } from "../types/UserId";
-
+// DEV-only mocks
+import { mockCuffingProfiles, mockThirstProfiles } from '@/lib/mockProfiles';
 
 
 
@@ -49,6 +50,31 @@ const DevTestProfiles: React.FC = () => {
         >
           Open Safety Center
         </button>
+
+        {/* DEV-only: show mock profiles for quick preview when real data is absent */}
+        {import.meta.env.DEV && (
+          <div style={{ marginTop: 24 }}>
+            <h4>DEV Mock Profiles</h4>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ minWidth: 220 }}>
+                <strong>Thirst (playful, anonymous)</strong>
+                <ul>
+                  {mockThirstProfiles.map((p) => (
+                    <li key={p.id}>{p.display_name} — {p.vibe} — {p.energy}</li>
+                  ))}
+                </ul>
+              </div>
+              <div style={{ minWidth: 220 }}>
+                <strong>Cuffing (intentional, warm)</strong>
+                <ul>
+                  {mockCuffingProfiles.map((p) => (
+                    <li key={p.id}>{p.name} ({p.pronouns}): {p.cuffing_prompt}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,186 +1,117 @@
+import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { useMode } from './ModeContext';
+import { modeColors } from '../theme/tokens';
 
-
-
-import { useTheme } from "../theme/useTheme";
-import { modeColors } from "../theme/tokens";
-import { motion } from "framer-motion";
-import ScreenContainer from "../ui/ScreenContainer";
-import { useMode } from "./ModeContext";
-
-const modes = [
-  {
-    key: "cuffing",
-    label: "Cuffing",
-    icon: "💖",
-    colorSet: modeColors.cuffing,
-  },
-  {
-    key: "thirst",
-    label: "Thirst",
-    icon: "🔥",
-    colorSet: modeColors.thirst,
-  },
-  {
-    key: "vibe",
-    label: "Vibe",
-    icon: "🌐",
-    colorSet: modeColors.vibe,
-  },
-];
-
-function ModeSelectScreen() {
-  const { mode: selectedMode, setMode } = useMode();
-  const { radius, spacing, fontSize } = useTheme();
-  const navigate = useNavigate();
-
-  function handleContinue() {
-    if (!selectedMode) return;
-    localStorage.setItem('selected_mode', selectedMode);
-    if (selectedMode === 'cuffing') navigate('/cuffing');
-    else if (selectedMode === 'thirst') navigate('/thirst');
-    else if (selectedMode === 'vibe') navigate('/vibe');
-  }
-
-  function handleEducation() {
-    if (!selectedMode) return;
-    navigate('/education');
-  }
-
+function Heart({ className = '' }: { className?: string }) {
   return (
-    <ScreenContainer>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: spacing.lg,
-          alignItems: "center",
-        }}
-      >
-        {modes.map((m) => {
-          const isSelected = selectedMode === m.key;
-          const isThirst = m.key === "thirst";
-          return isThirst ? (
-            <div
-              key={m.key}
-              style={{
-                minWidth: 200,
-                minHeight: 72,
-                fontSize: fontSize.lg,
-                fontWeight: 700,
-                borderRadius: radius.lg,
-                border: `2px solid #444`,
-                background: modeColors.thirst.surface,
-                color: modeColors.thirst.onSurface,
-                boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-                opacity: 0.45,
-                display: "flex",
-                alignItems: "center",
-                gap: spacing.md,
-                padding: `${spacing.md} ${spacing.xl}`,
-                letterSpacing: 0.5,
-                position: 'relative',
-                cursor: "not-allowed",
-                userSelect: "none"
-              }}
-              aria-label={m.label}
-            >
-              <span style={{ fontSize: 32, marginRight: spacing.md }}>{m.icon}</span>
-              <span>{m.label}</span>
-              <span style={{ position: 'absolute', right: 16, top: '50%', transform: 'translateY(-50%)', fontWeight: 700, color: '#888', fontSize: 15, opacity: 0.7 }}>Locked</span>
-            </div>
-          ) : (
-            <motion.button
-              key={m.key}
-              whileTap={{ scale: 0.97, opacity: 0.92 }}
-              transition={{ duration: 0.12 }}
-              onClick={() => setMode(m.key as "cuffing" | "thirst" | "vibe")}
-              style={{
-                minWidth: 200,
-                minHeight: 72,
-                fontSize: fontSize.lg,
-                fontWeight: 700,
-                borderRadius: radius.lg,
-                border: isSelected ? `4px solid ${m.colorSet.primary}` : `2px solid ${m.colorSet.primary}`,
-                background: m.colorSet.surface,
-                color: m.colorSet.onSurface,
-                boxShadow: isSelected ? "0 4px 16px rgba(0,0,0,0.12)" : "0 2px 8px rgba(0,0,0,0.06)",
-                cursor: "pointer",
-                outline: isSelected ? `2px solid ${m.colorSet.primary}` : "none",
-                display: "flex",
-                alignItems: "center",
-                gap: spacing.md,
-                padding: `${spacing.md} ${spacing.xl}`,
-                letterSpacing: 0.5,
-                opacity: isSelected ? 1 : 0.85,
-                position: 'relative',
-              }}
-              aria-label={m.label}
-            >
-              <span style={{ fontSize: 32, marginRight: spacing.md }}>{m.icon}</span>
-              <span>{m.label}</span>
-              {isSelected && (
-                <span
-                  style={{
-                    position: 'absolute',
-                    right: 16,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    fontWeight: 900,
-                    color: m.colorSet.primary,
-                  }}
-                >
-                  ✓
-                </span>
-              )}
-            </motion.button>
-          );
-        })}
-      </div>
-      {selectedMode && (
-        <div style={{ marginTop: 32, fontWeight: 600, color: '#333' }}>
-          Selected mode: {modes.find(m => m.key === selectedMode)?.label}
-        </div>
-      )}
-      <button
-        style={{
-          marginTop: 40,
-          padding: '12px 32px',
-          fontSize: fontSize.md,
-          fontWeight: 700,
-          borderRadius: radius.md,
-          background: selectedMode ? '#222' : '#aaa',
-          color: 'white',
-          border: 'none',
-          cursor: selectedMode ? 'pointer' : 'not-allowed',
-          opacity: selectedMode ? 1 : 0.6,
-          transition: 'background 0.2s, opacity 0.2s',
-        }}
-        disabled={!selectedMode}
-        onClick={handleContinue}
-      >
-        Continue
-      </button>
-      <button
-        style={{
-          marginTop: 16,
-          padding: '10px 24px',
-          fontSize: fontSize.sm,
-          fontWeight: 600,
-          borderRadius: radius.sm,
-          background: selectedMode ? '#f5f5f5' : '#eee',
-          color: '#1976d2',
-          border: '1px solid #1976d2',
-          cursor: selectedMode ? 'pointer' : 'not-allowed',
-          opacity: selectedMode ? 1 : 0.5,
-        }}
-        disabled={!selectedMode}
-        onClick={handleEducation}
-      >
-        Learn about this mode
-      </button>
-    </ScreenContainer>
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M12 21s-7.5-4.9-9.2-7.1C0.6 11 2 6.6 6 5.3 8.2 4.5 10 6 12 8c2-2 3.8-3.5 6-2.7 4 1.3 5.4 5.7 3.2 8.6C19.4 16.1 12 21 12 21z" fill="#ff6b6b" opacity="0.95" />
+    </svg>
+  );
+}
+function Flame({ className = '' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M12 2s-3 3.2-3 6c0 3.8 3 6 3 6s3-2.2 3-6c0-2.8-3-6-3-6z" fill="#ff8a00" opacity="0.95" />
+    </svg>
+  );
+}
+function Sparkles({ className = '' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M12 2.5l1.9 3.9 4.3.6-3.1 3 .7 4.3L12 13.9 7.2 14.3l.7-4.3L4.8 6.9l4.3-.6L12 2.5z" fill="currentColor" opacity="0.92" />
+    </svg>
   );
 }
 
-export default ModeSelectScreen;
+const modes = [
+  { key: 'cuffing', label: 'Cuffing', Icon: Heart, color: modeColors.cuffing.primary, gradient: 'linear-gradient(135deg, rgba(220, 38, 38, 0.06) 0%, rgba(234, 88, 12, 0.06) 100%)' },
+  { key: 'thirst', label: 'Thirst', Icon: Flame, color: modeColors.thirst.primary, gradient: 'linear-gradient(135deg, rgba(0, 212, 255, 0.06) 0%, rgba(255, 0, 255, 0.06) 100%)' },
+  { key: 'vibe', label: 'Vibe', Icon: Sparkles, color: modeColors.vibe.primary, gradient: 'linear-gradient(135deg, rgba(255, 204, 0, 0.06) 0%, rgba(255, 170, 0, 0.06) 100%)' },
+];
+
+export default function ModeSelectScreen() {
+  const { setMode } = useMode();
+  const navigate = useNavigate();
+
+  function onModeSelect(mode: 'cuffing' | 'thirst' | 'vibe') {
+    setMode(mode);
+    try { localStorage.setItem('lastMode', mode); } catch (e) {}
+    if (import.meta.env.DEV) {
+      navigate(`/${mode}-splash`);
+    } else {
+      navigate(`/${mode}`);
+    }
+  }
+
+  return (
+    <div className="w-full h-screen flex flex-col items-center justify-center p-8" style={{ background: 'var(--bg-primary)' }}>
+      <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="text-center max-w-4xl w-full">
+        <motion.h1 className="text-5xl mb-4 font-bold" style={{ color: 'var(--text-primary)' }} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>Choose Your Mode</motion.h1>
+        <motion.p className="text-xl mb-12" style={{ color: 'rgba(255,255,255,0.65)' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>Each mode offers a unique way to connect</motion.p>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          {modes.map((m, idx) => (
+            <ModeCard
+              key={m.key}
+              icon={m.Icon}
+              label={m.label}
+              description={m.key === 'cuffing' ? 'Ceremonial dating with limited daily reveals' : m.key === 'thirst' ? 'Signal-first hookups in a cyberpunk club' : 'Connect through shared interests'}
+              color={m.color}
+              gradient={m.gradient}
+              delay={0.3 + idx * 0.05}
+              onClick={() => onModeSelect(m.key as 'cuffing' | 'thirst' | 'vibe')}
+            />
+          ))}
+
+        </div>
+
+        <motion.p className="text-sm mt-8" style={{ color: 'rgba(255,255,255,0.65)' }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>You can switch between modes anytime from the menu</motion.p>
+      </motion.div>
+    </div>
+  );
+}
+
+interface ModeCardProps {
+  icon: any;
+  label: string;
+  description: string;
+  color: string;
+  gradient: string;
+  delay: number;
+  onClick: () => void;
+}
+
+function ModeCard({ icon: Icon, label, description, color, gradient, delay, onClick }: ModeCardProps) {
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay }}
+      whileHover={{ scale: 1.05, transition: { duration: 0.2 } }}
+      whileTap={{ scale: 0.98 }}
+      onClick={onClick}
+      className="relative p-8 rounded-2xl text-left overflow-hidden group"
+      style={{ background: 'rgba(255,255,255,0.02)', border: `2px solid rgba(255,255,255,0.04)` }}
+    >
+      <motion.div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" style={{ background: gradient }} />
+
+      <div className="relative z-10">
+        <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-6 transition-all duration-300" style={{ background: `${color}20`, color }}>
+          <Icon className="w-8 h-8" />
+        </div>
+
+        <h3 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>{label}</h3>
+        <p className="text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.65)' }}>{description}</p>
+
+        <motion.div className="mt-6 flex items-center gap-2 font-medium" style={{ color }}>
+          Enter Mode
+          <motion.span animate={{ x: [0, 4, 0] }} transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}>→</motion.span>
+        </motion.div>
+      </div>
+
+      <motion.div className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" style={{ boxShadow: `0 0 40px ${color}40, inset 0 0 40px ${color}10` }} />
+    </motion.button>
+  );
+}

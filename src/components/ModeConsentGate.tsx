@@ -11,6 +11,7 @@ interface ModeConsentGateProps {
 }
 
 export const ModeConsentGate: React.FC<ModeConsentGateProps> = ({ mode, children }) => {
+  const DEV = import.meta.env.DEV;
   const [checked, setChecked] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -20,24 +21,46 @@ export const ModeConsentGate: React.FC<ModeConsentGateProps> = ({ mode, children
   useEffect(() => {
     let mounted = true;
     async function check() {
-      const uid = await getUserId();
-      setUserId(uid);
-      if (!uid) {
-        // Not logged in, redirect to login
-        navigate("/login", { state: { from: location } });
-        return;
-      }
-      const ok = await hasAcceptedModeConsent(uid, mode);
-      if (mounted) {
-        setAccepted(ok);
-        setChecked(true);
+      try {
+        console.debug('[ModeConsentGate] check start');
+        const uid = await getUserId();
+        console.debug('[ModeConsentGate] getUserId ->', uid);
+        setUserId(uid);
+        if (!uid) {
+          if (DEV) {
+            console.debug('[ModeConsentGate] DEV: no uid — skipping redirect and accepting mode for dev');
+            if (mounted) {
+              setAccepted(true);
+              setChecked(true);
+            }
+            return;
+          }
+          // Not logged in, redirect to login
+          navigate('/login', { state: { from: location } });
+          return;
+        }
+        const ok = await hasAcceptedModeConsent(uid, mode);
+        console.debug('[ModeConsentGate] hasAcceptedModeConsent ->', ok);
+        if (mounted) {
+          setAccepted(ok);
+          setChecked(true);
+        }
+      } catch (err) {
+        console.debug('[ModeConsentGate] consent check error', err);
+        if (mounted) setChecked(true);
       }
     }
     check();
     return () => { mounted = false; };
   }, [mode, navigate, location]);
 
-  if (!checked) return null;
+  if (!checked) {
+    return (
+      <div style={{ padding: 24, color: '#E8ECFF' }}>
+        Loading Cuffing…
+      </div>
+    );
+  }
   if (!accepted && userId) {
     return (
       <ModeConsentModal

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabaseClient";
 const DEBUG = import.meta.env.DEV;
 import ScreenContainer from "@/ui/ScreenContainer";
 import { MODES, modeConfig, type ModeKey } from "@/config/modeConfig";
+import OnboardingHero from './OnboardingHero'
 import { useAuth } from "@/contexts/AuthContext";
 import { ensureProfile } from "@/lib/profileBootstrap";
 import { EducationCenter } from "@/components/EducationCenter";
@@ -220,6 +221,9 @@ export default function OnboardingFlow() {
       <div style={{ maxWidth: 720, margin: '24px auto' }}>
         <h2>Welcome — Onboarding</h2>
         <div style={{ marginBottom: 12, color: '#666' }}>Please complete the steps below to get started. You can't skip steps and we'll resume if you refresh.</div>
+
+        {/* Hero */}
+        <OnboardingHero mode={selectedMode} />
 
         {/* Step content */}
         {currentStep === 'mode' && (

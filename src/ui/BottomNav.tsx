@@ -25,6 +25,9 @@ export default function BottomNav() {
     else navigate('/mode-select');
   }
 
+  // Precompute feature gates (call hooks unconditionally)
+  const discoveryGate = useFeatureGate(features.discovery);
+
   // Add Vibe Social nav only in Vibe mode
   const navItems = mode === "vibe"
     ? [
@@ -57,7 +60,7 @@ export default function BottomNav() {
     >
       {navItems.map((item) => {
         // Feature gating for discovery (Search)
-        if (item.feature === "discovery" && !useFeatureGate(features.discovery)) {
+        if (item.feature === "discovery" && !discoveryGate) {
           return null;
         }
         return (

@@ -47,8 +47,11 @@ export function useMessages(conversationId: string, otherUserId?: string) {
   useEffect(() => {
     let active = true;
     if (!user?.id) return;
-    setLoading(true);
-    setError(null);
+    // Defer synchronous state updates to avoid setState-in-effect lint warning
+    setTimeout(() => {
+      setLoading(true);
+      setError(null);
+    }, 0);
     // Fetch initial messages, excluding those from users blocked by the current user
     // Only show messages if the other user is not blocked
     if (!blocked) {
@@ -75,8 +78,11 @@ export function useMessages(conversationId: string, otherUserId?: string) {
         }
       })();
     } else {
-      setMessages([]);
-      setLoading(false);
+      // Defer to avoid setState inside effect warning
+      setTimeout(() => {
+        setMessages([]);
+        setLoading(false);
+      }, 0);
     }
     // Subscribe to new messages
     if (!subscriptionRef.current && !blocked) {

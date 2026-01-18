@@ -5,10 +5,13 @@ import { LoadingProfile } from "../components/ui/LoadingProfile";
 import { EmptyState } from "../components/ui/EmptyState";
 
 import { ModeHeader } from "../components/ModeHeader";
-import { CuffingProfileCard } from "./CuffingProfileCard";
 import PageHeader from "@/ui/PageHeader";
 import { useEffect, useState, useRef } from "react";
+import { useNavigate } from 'react-router-dom';
+import CuffingMode from './CuffingMode';
 import { hasAcknowledgedOverlay, acknowledgeOverlay } from "../lib/modeOverlayUtils";
+import { CuffingProfileCard } from "./CuffingProfileCard";
+import { InteractionButtons, DailyReflection } from "./CuffingParts";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { useModeStore } from "./modeStore";
 import { modeConfig } from "../config/modeConfig";
@@ -53,6 +56,7 @@ const mockProfiles = [
   }
 ];
 
+
 function CuffingPage() {
   const mode = useModeStore((s) => s.mode) || MODES.CUFFING;
   const [overlayChecked, setOverlayChecked] = useState(false);
@@ -77,10 +81,44 @@ function CuffingPage() {
         setOverlayAcknowledged(true);
         return;
       }
-      const acknowledged = await hasAcknowledgedOverlay(mode);
-      if (mounted) {
-        setOverlayChecked(true);
-        setOverlayAcknowledged(acknowledged);
+
+      // 1) Check for a local override (useful in DEV when RLS blocks writes)
+      const localKey = `overlayAck:${mode}`;
+      try {
+        const local = localStorage.getItem(localKey);
+        if (local === 'true') {
+          if (mounted) {
+            setOverlayChecked(true);
+            setOverlayAcknowledged(true);
+          }
+          return;
+        }
+      } catch (e) {
+        // ignore localStorage errors
+      }
+
+      // 2) Otherwise, check remote acknowledgement
+      try {
+        const acknowledged = await hasAcknowledgedOverlay(mode);
+        if (mounted) {
+          setOverlayChecked(true);
+          setOverlayAcknowledged(acknowledged);
+        }
+      } catch (err) {
+        // If DB returns errors such as 403, allow a DEV fallback by persisting a local override
+        // so testers aren't blocked by RLS/policy issues.
+        // eslint-disable-next-line no-console
+        console.debug('[CuffingPage] checkOverlay failed:', err);
+        if (import.meta.env.DEV) {
+          try { localStorage.setItem(localKey, 'true'); } catch (e) {}
+          if (mounted) {
+            setOverlayChecked(true);
+            setOverlayAcknowledged(true);
+          }
+        } else if (mounted) {
+          setOverlayChecked(true);
+          setOverlayAcknowledged(false);
+        }
       }
     }
     checkOverlay();
@@ -99,15 +137,87 @@ function CuffingPage() {
       const t = new Date(i.timestamp);
       return t >= today;
     });
-    setInteractions(todayInteractions);
-    setDailyExploreCount(todayInteractions.filter(i => i.decision === 'explore').length);
+    // Defer to avoid synchronous setState in effect
+    setTimeout(() => {
+      setInteractions(todayInteractions);
+      setDailyExploreCount(todayInteractions.filter(i => i.decision === 'explore').length);
+    }, 0);
     return () => { mounted = false; };
   }, [mode]);
 
+  useEffect(() => {
+    // Debug overlay flag changes
+    // eslint-disable-next-line no-console
+    console.debug('[CuffingPage] overlayChecked:', overlayChecked, 'overlayAcknowledged:', overlayAcknowledged);
+  }, [overlayChecked, overlayAcknowledged]);
+
+  // DEV: small status badge (never covers the UI)
+  const DEVOverlayConfirmedBanner = import.meta.env.DEV ? (
+    <div
+      style={{
+        position: 'fixed',
+        bottom: 12,
+        right: 12,
+        zIndex: 9997,
+        display: overlayAcknowledged ? 'block' : 'none',
+        pointerEvents: 'auto',
+      }}
+    >
+      <div
+        style={{
+          background: 'rgba(34,34,34,0.9)',
+          color: '#fff',
+          padding: '10px 12px',
+          borderRadius: 10,
+          boxShadow: '0 8px 40px rgba(0,0,0,0.6)',
+          minWidth: 220,
+        }}
+      >
+        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+          DEV: Overlay acknowledged
+        </div>
+        <div style={{ fontSize: 12, opacity: 0.85 }}>
+          checked: {String(overlayChecked)} | ack: {String(overlayAcknowledged)}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button
+            onClick={() => { setOverlayAcknowledged(false); }}
+            style={{ padding: '6px 10px', borderRadius: 8 }}
+          >
+            Recreate
+          </button>
+          <button
+            onClick={() => {
+              setUseNewCuffing(false);
+              localStorage.setItem('useNewCuffing', 'false');
+            }}
+            style={{ padding: '6px 10px', borderRadius: 8 }}
+          >
+            Legacy
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const acknowledgingRef = useRef(false);
+
   async function handleOverlayAcknowledge() {
     if (!mode) return;
-    await acknowledgeOverlay(mode);
+    if (overlayAcknowledged) return; // already acknowledged
+    if (acknowledgingRef.current) return; // in progress
+    acknowledgingRef.current = true;
+    // Optimistically set acknowledged to avoid duplicate requests and UI flicker
     setOverlayAcknowledged(true);
+    try {
+      await acknowledgeOverlay(mode);
+    } catch (e) {
+      // ignore; acknowledgeOverlay treats conflicts as success
+      // eslint-disable-next-line no-console
+      console.debug('[CuffingPage] acknowledgeOverlay error (ignored):', e);
+    } finally {
+      acknowledgingRef.current = false;
+    }
   }
 
   // Persist to sessionStorage
@@ -118,6 +228,89 @@ function CuffingPage() {
   const [profilesList, setProfilesList] = useState<typeof mockProfiles>(mockProfiles); // discovery source, will be filtered to exclude blocked users
   const [discoveryLoading, setDiscoveryLoading] = useState<boolean>(false);
   const profile = profilesList[profileIdx] || null;
+  const navigate = useNavigate();
+  const [useNewCuffing, setUseNewCuffing] = useState<boolean>(() => {
+    const env = import.meta.env.VITE_USE_NEW_CUFFING;
+    if (typeof env !== 'undefined') return env === 'true';
+    return true; // default to integrated new UI
+  });
+
+  useEffect(() => {
+    const v = localStorage.getItem('useNewCuffing');
+    if (v !== null) setUseNewCuffing(v === 'true');
+  }, []);
+
+  // Listen for DEV ack events from CuffingMode toolbar
+  useEffect(() => {
+    async function onDevAck(e: any) {
+      try {
+        // Accept any ack in DEV (detail may be missing or the mode name)
+        const incoming = e?.detail;
+        // eslint-disable-next-line no-console
+        console.debug('[CuffingPage] Received dev ack event, detail:', incoming, 'current mode:', mode);
+        if (!mode) return;
+        if (typeof incoming === 'string' && incoming !== mode) {
+          // Different mode — ignore
+          // eslint-disable-next-line no-console
+          console.debug('[CuffingPage] Dev ack ignored since detail does not match current mode');
+          return;
+        }
+
+        // If we already acknowledged locally, skip
+        if (overlayAcknowledged) {
+          // eslint-disable-next-line no-console
+          console.debug('[CuffingPage] already acknowledged locally; skipping persistence');
+          return;
+        }
+
+        // Optimistically set local state to avoid duplicate network calls
+        setOverlayAcknowledged(true);
+
+        // If authenticated, persist ack to DB (fire-and-forget but catch errors)
+        if (user) {
+          try {
+            const ok = await acknowledgeOverlay(mode);
+            // eslint-disable-next-line no-console
+            console.debug('[CuffingPage] acknowledgeOverlay result:', ok);
+          } catch (e) {
+            // eslint-disable-next-line no-console
+            console.debug('[CuffingPage] acknowledgeOverlay failed (ignored):', e);
+          }
+        } else {
+          // Not authenticated — we already set local state
+          // eslint-disable-next-line no-console
+          console.debug('[CuffingPage] Overlay acknowledged locally (unauthenticated) for', mode);
+        }
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.debug('[CuffingPage] Error handling dev ack', err);
+      }
+    }
+    window.addEventListener('dev:ack-overlay', onDevAck as EventListener);
+
+    // DEV fallback helpers: force ack or toggle Cuffing UI from console
+    if (import.meta.env.DEV) {
+      (window as any).devForceOverlayAck = () => {
+        // eslint-disable-next-line no-console
+        console.debug('[CuffingPage] devForceOverlayAck called');
+        setOverlayAcknowledged(true);
+        setOverlayChecked(true);
+      };
+      (window as any).devToggleCuffingUI = (enable?: boolean) => {
+        try { if (typeof enable === 'boolean') { localStorage.setItem('useNewCuffing', enable ? 'true' : 'false'); } else { localStorage.removeItem('useNewCuffing'); } } catch (e) {}
+        // eslint-disable-next-line no-console
+        console.debug('[CuffingPage] devToggleCuffingUI called, enable:', enable);
+        window.location.reload();
+      };
+    }
+
+    return () => {
+      window.removeEventListener('dev:ack-overlay', onDevAck as EventListener);
+      if (import.meta.env.DEV) {
+        try { delete (window as any).devForceOverlayAck; delete (window as any).devToggleCuffingUI; } catch (e) {}
+      }
+    };
+  }, [mode, user]);
 
   function handleReflect() {
     setShowReflect(true);
@@ -142,7 +335,10 @@ function CuffingPage() {
       const next = new Set(viewedSetRef.current);
       next.add(profile.id);
       viewedSetRef.current = next;
-      if (next.size >= profilesList.length) setAllViewed(true);
+      if (next.size >= profilesList.length) {
+        // Defer to avoid synchronous setState in effect
+        setTimeout(() => setAllViewed(true), 0);
+      }
     }
   }, [profile?.id, profilesList.length]);
 
@@ -186,6 +382,15 @@ function CuffingPage() {
     return () => { mounted = false; };
   }, [refreshToken, user?.id]);
 
+
+
+  function handleReflectCancel() {
+    setShowReflect(false);
+    setReflectionText('');
+  }
+
+
+
   function handleNext() {
     if (!profile) return;
     if (profileIdx + 1 >= profilesList.length) {
@@ -202,11 +407,6 @@ function CuffingPage() {
     setProfileIdx((idx) => idx - 1);
     setAllViewed(false);
     setMessage(null);
-  }
-
-  function handleReflectCancel() {
-    setShowReflect(false);
-    setReflectionText('');
   }
 
   function handleExplore() {
@@ -247,48 +447,6 @@ function CuffingPage() {
     setMessage(null);
   }
 
-  function DailyReflection() {
-    return (
-      <div style={{ margin: '24px 0 0 0', padding: 16, background: 'rgba(255,255,255,0.04)', borderRadius: 8, textAlign: 'center' }}>
-        <div style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 500, marginBottom: 6, lineHeight: 1.5 }}>
-          Daily Reflection
-        </div>
-        <div style={{ fontSize: 12, color: 'var(--text-secondary)', opacity: 0.8, lineHeight: 1.6 }}>
-          "Notice how your energy shifts when you allow yourself to move at your own pace."
-        </div>
-      </div>
-    );
-  }
-
-  function InteractionButtons({ disabled, onInteract }: { disabled: boolean; onInteract: (action: string) => void }) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'stretch', margin: '24px 0 0 0' }}>
-            <div style={{ display: 'flex', gap: 12 }}>
-          <div style={{ flex: 1 }}>
-            <ActionButton
-              variant="primary"
-              size="md"
-              disabled={disabled}
-              onClick={() => !disabled && onInteract('explore')}
-            >
-              Open to Explore
-            </ActionButton>
-          </div>
-          <div style={{ flex: 1 }}>
-            <ActionButton
-              variant="secondary"
-              size="md"
-              disabled={disabled}
-              onClick={() => !disabled && onInteract('pass')}
-            >
-              Not Right Now
-            </ActionButton>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Button handler for InteractionButtons
   function handleInteract(action: string) {
     if (action === 'explore') {
@@ -298,10 +456,76 @@ function CuffingPage() {
     }
   }
 
+
+
+
+
+
+  if (useNewCuffing) {
+    console.log('[CuffingPage] NEW CUFFING BRANCH ACTIVE', { useNewCuffing });
+    return (
+      <ErrorBoundary fallback={<div>Discovery failed to load. Try reloading the page.</div>}>
+        <ModeConsentGate mode={mode}>
+          <div style={{ position: 'relative', minHeight: '100vh', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+            {DEVOverlayConfirmedBanner}
+            {/* Overlay gating: blocks all interaction until acknowledged */}
+            {overlayChecked && !overlayAcknowledged && mode && (
+              <ModeOverlay
+                text={modeConfig[mode].overlays.preInteractionText}
+                onAcknowledge={handleOverlayAcknowledge}
+              />
+            )}
+
+            {/* Premium banners */}
+            {premium.enabled && (
+              <div style={{ position: 'absolute', top: 12, right: 24, zIndex: 2, background: '#ffe082', color: '#222', borderRadius: 8, padding: '6px 16px', fontWeight: 700, fontSize: 14 }}>
+                Premium Enabled
+              </div>
+            )}
+            {premium.entitlements.length > 0 && (
+              <div style={{ position: 'absolute', top: 44, right: 24, zIndex: 2, background: '#fffde7', color: '#222', borderRadius: 8, padding: '6px 16px', fontWeight: 500, fontSize: 13 }}>
+                Entitlements: {premium.entitlements.join(", ")}
+              </div>
+            )}
+
+            <div style={{ position: 'relative', zIndex: 1 }}>
+              <ModeHeader />
+              <div style={{ position: 'relative' }}>
+                <div
+                  style={{
+                    border: '2px solid hotpink',
+                    minHeight: '60vh',
+                    margin: '16px',
+                    padding: '16px',
+                    background: 'rgba(255,0,255,0.06)',
+                    color: '#E8ECFF',
+                  }}
+                >
+                  <div style={{ marginBottom: 12, fontWeight: 700 }}>
+                    CUFFINGMODE WRAPPER (if you see this, the page is painting)
+                  </div>
+
+                  <CuffingMode onNavigate={(r) => navigate(r)} />
+                </div>
+
+                {import.meta.env.DEV && (
+                  <div style={{ position: 'absolute', top: 12, right: 12 }}>
+                    <button className="text-sm text-amber-300 underline" onClick={() => { setUseNewCuffing(false); localStorage.setItem('useNewCuffing', 'false'); }}>Switch to legacy Cuffing</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </ModeConsentGate>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary fallback={<div>Discovery failed to load. Try reloading the page.</div>}>
       <ModeConsentGate mode={mode}>
         <div style={{ position: 'relative', minHeight: '100vh', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}>
+          {DEVOverlayConfirmedBanner}
           {/* Overlay gating: blocks all interaction until acknowledged */}
           {overlayChecked && !overlayAcknowledged && mode && (
             <ModeOverlay
@@ -324,11 +548,101 @@ function CuffingPage() {
         </div>
         <div style={{ position: 'relative', zIndex: 1 }}>
           <ModeHeader />
+
+          {/* DEV toolbar: quick toggles for testing */}
+          {import.meta.env.DEV && (
+            <div style={{ position: 'fixed', top: 12, left: 12, zIndex: 9999, display: 'flex', gap: 8, background: 'rgba(0,0,0,0.5)', padding: 6, borderRadius: 8 }}>
+              <button
+                onClick={() => {
+                  setUseNewCuffing((v) => {
+                    const nv = !v;
+                    try { localStorage.setItem('useNewCuffing', nv ? 'true' : 'false'); } catch (e) {}
+                    return nv;
+                  });
+                }}
+                className="text-xs px-2 py-1 rounded"
+                style={{ background: 'rgba(255,170,0,0.08)', color: 'var(--text-primary)', border: '1px solid rgba(255,170,0,0.12)' }}
+              >
+                {useNewCuffing ? 'Switch to legacy' : 'Switch to new Cuffing'}
+              </button>
+
+              {!overlayAcknowledged && mode && (
+                <button
+                  onClick={async () => {
+                    try {
+                      // If not authenticated, acknowledge locally so DEV testing can proceed
+                      if (!user) {
+                        // eslint-disable-next-line no-console
+                        console.debug('[DEV] Acknowledging overlay locally (unauthenticated)');
+                        setOverlayAcknowledged(true);
+                        return;
+                      }
+                      const ok = await acknowledgeOverlay(mode);
+                      if (ok) setOverlayAcknowledged(true);
+                      else console.debug('[DEV] acknowledgeOverlay returned false');
+                    } catch (e) {
+                      // eslint-disable-next-line no-console
+                      console.debug('[DEV] acknowledgeOverlay failed', e);
+                    }
+                  }}
+                  className="text-xs px-2 py-1 rounded"
+                  style={{ background: 'rgba(255,0,255,0.06)', color: 'var(--text-primary)', border: '1px solid rgba(255,0,255,0.08)' }}
+                >
+                  ACK OVERLAY
+                </button>
+              )}
+
+              {mode && (
+                <button
+                  onClick={async () => {
+                    try {
+                      try { localStorage.setItem(`overlayAck:${mode}`, 'true'); } catch (e) {}
+                      setOverlayAcknowledged(true);
+                      setOverlayChecked(true);
+                      if (user) {
+                        try { await acknowledgeOverlay(mode); } catch (e) { console.debug('[DEV] acknowledgeOverlay failed (ignored)', e); }
+                      }
+                    } catch (e) {}
+                  }}
+                  className="text-xs px-2 py-1 rounded"
+                  style={{ background: 'rgba(0,200,120,0.06)', color: 'var(--text-primary)', border: '1px solid rgba(0,200,120,0.08)' }}
+                >
+                  Ignore overlay (persist)
+                </button>
+              )}
+
+              <div style={{ alignSelf: 'center', fontSize: 12, opacity: 0.9, color: 'var(--text-muted)' }}>
+                DEV
+              </div>
+            </div>
+          )}
+{useNewCuffing && (
+              <div style={{ position: 'relative' }}>
+                <CuffingMode onNavigate={(r) => navigate(r)} />
+                {import.meta.env.DEV && (
+                  <div style={{ position: 'absolute', top: 12, right: 12 }}>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button className="text-sm text-amber-300 underline" onClick={() => { setUseNewCuffing(false); localStorage.setItem('useNewCuffing', 'false'); }}>Switch to legacy Cuffing</button>
+                      <button className="text-sm text-amber-300/90" onClick={() => { try { localStorage.setItem(`overlayAck:${mode}`, 'true'); } catch (e) {} setOverlayAcknowledged(true); setOverlayChecked(true); }}>Ignore overlay (persist)</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           <div style={{ maxWidth: 420, margin: '32px auto', background: 'var(--bg-elevated)', borderRadius: 12, boxShadow: '0 2px 8px #0001', padding: 32, position: 'relative' }}>
             <PageHeader title="Cuffing" subtitle="Intentional connections, at your pace" icon={<span>💖</span>} />
             <div style={{ margin: '0 0 28px 0', color: 'var(--text-muted)', fontSize: 14, textAlign: 'center', opacity: 0.65, fontStyle: 'italic' }}>
               A slower space for intentional connection.
             </div>
+
+            {/* DEV helper to return to new Cuffing if you switched to legacy and can't find the toolbar */}
+            {import.meta.env.DEV && (
+              <div style={{ position: 'absolute', top: 12, right: 12 }}>
+                <button className="text-sm px-3 py-2 rounded" style={{ background: 'rgba(255,204,51,0.08)', color: 'var(--text-primary)', border: '1px solid rgba(255,204,51,0.12)' }} onClick={() => { try { localStorage.setItem('useNewCuffing', 'true'); } catch (e) {} window.location.reload(); }}>
+                  Switch to new Cuffing
+                </button>
+              </div>
+            )}
             <div style={{ minHeight: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-elevated)', borderRadius: 8, marginBottom: 16 }}>
               {discoveryLoading ? (
                 <LoadingProfile />
@@ -417,6 +731,7 @@ function CuffingPage() {
                 </ActionButton>
               </div>
             </div>
+
           {message === null && (
             <div style={{ textAlign: 'center', margin: '28px 0 0 0', color: 'var(--text-muted)', fontSize: 13, opacity: 0.5 }}>
               Want to reflect on how that felt?

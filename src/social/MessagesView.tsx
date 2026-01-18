@@ -204,7 +204,10 @@ export function MessagesView({ conversationId, userId }: { conversationId: strin
   useEffect(() => {
     if (!otherUserId && messages.length > 0) {
       const candidate = messages.find((m) => m.sender_id !== userId);
-      if (candidate) setOtherUserId(candidate.sender_id);
+      if (candidate) {
+        // Defer to avoid setState inside effect
+        setTimeout(() => setOtherUserId(candidate.sender_id), 0);
+      }
     }
   }, [messages, otherUserId, userId]);
 

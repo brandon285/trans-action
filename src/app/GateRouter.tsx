@@ -31,6 +31,18 @@ export default function GateRouter() {
       setStatus('pending');
       setErrorMessage(null);
 
+      // DEV shortcut: skip login gating and go directly to mode-select when requested
+      if (import.meta.env.DEV && import.meta.env.VITE_DEV_DISABLE_AUTH === 'true') {
+        // eslint-disable-next-line no-console
+        console.debug('[GateRouter] DEV auth disabled via VITE_DEV_DISABLE_AUTH — routing to /mode-select');
+        if (mounted) {
+          navigate('/mode-select', { replace: true });
+          decided = true;
+          setStatus('done');
+        }
+        return;
+      }
+
       // Not authenticated -> login
       if (!session) {
         if (mounted) {
@@ -43,11 +55,18 @@ export default function GateRouter() {
 
       // Authenticated: fetch onboarding flag and selected mode from profile
       try {
+        const _start = Date.now();
+        // Diagnostic: log that we're about to fetch profile
+        // eslint-disable-next-line no-console
+        console.debug('[GateRouter] Fetching profile for', session.user.id);
         const { data } = await supabase
           .from('profiles')
           .select('onboarding_complete, mode')
           .eq('id', session.user.id)
           .maybeSingle();
+        // Diagnostic: how long the request took
+        // eslint-disable-next-line no-console
+        console.debug('[GateRouter] Profile fetch completed in', Date.now() - _start, 'ms', data);
 
         const onboardingComplete = Boolean(data?.onboarding_complete);
         const selectedMode = data?.mode ?? null;
@@ -63,8 +82,49 @@ export default function GateRouter() {
           return;
         }
 
-        // 2) If onboarding complete but no mode -> mode-select
+        // 2) If onboarding complete but no mode -> try local `modeOverride` then `lastMode` fallback, otherwise mode-select
         if (!selectedMode) {
+          // Prefer short-lived session override (set by splash) when present
+          try {
+            const raw = sessionStorage.getItem('modeOverride');
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              const age = Date.now() - (parsed.ts || 0);
+              const TTL = 10000;
+              if (parsed.mode && age <= TTL) {
+                if (mounted) {
+                  // eslint-disable-next-line no-console
+                  console.debug('[GateRouter] Using modeOverride:', parsed.mode, 'age(ms):', age);
+                  navigate(`/${parsed.mode}`, { replace: true });
+                  decided = true;
+                  setStatus('done');
+                }
+                return;
+              } else {
+                // expired — clear it
+                sessionStorage.removeItem('modeOverride');
+              }
+            }
+          } catch (e) {
+            // ignore sessionStorage errors
+          }
+
+          // Check lightweight client-side fallback next (non-persistent to DB)
+          try {
+            const lastMode = localStorage.getItem('lastMode');
+            if (lastMode === 'cuffing' || lastMode === 'thirst' || lastMode === 'vibe') {
+              if (mounted) {
+                // Note: we do not persist this to the server — it's purely a client UX convenience.
+                navigate(`/${lastMode}`, { replace: true });
+                decided = true;
+                setStatus('done');
+              }
+              return;
+            }
+          } catch (e) {
+            // ignore localStorage errors and continue to mode-select
+          }
+
           if (mounted) {
             navigate('/mode-select', { replace: true });
             decided = true;
